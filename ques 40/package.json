@@ -1,0 +1,14 @@
+{
+  "name": "ques-40-realtime-auction",
+  "version": "1.0.0",
+  "description": "Question 40: Realtime Auction with automatic validation, auto-close, concurrency safety, and restart recovery",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "ws": "^8.18.0"
+  }
+}

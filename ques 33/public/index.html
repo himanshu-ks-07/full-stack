@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Q33 - Redis Cache-Aside Pattern</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 24px auto; padding: 0 16px; background: #f6f8fa; color: #1f2328; }
+    .card { background: #fff; border: 1px solid #d0d7de; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input, button { padding: 8px 10px; border: 1px solid #d0d7de; border-radius: 6px; font-size: 14px; }
+    button { background: #0969da; color: #fff; border: none; cursor: pointer; font-weight: 600; }
+    button.secondary { background: #57606a; }
+    .badge { padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+    .hit { background: #dafbe1; color: #116329; }
+    .miss { background: #fff8c5; color: #9a6700; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #d0d7de; }
+  </style>
+</head>
+<body>
+  <h1>Redis Cache-Aside Demo (Q33)</h1>
+  <div class="card">
+    <div class="row">
+      <button onclick="loadProducts()">Fetch Heavy Endpoint (GET /api/products)</button>
+      <button class="secondary" onclick="clearCache()">Clear Cache</button>
+      <span id="meta"></span>
+    </div>
+    <div id="list"></div>
+  </div>
+
+  <div class="card">
+    <strong>Add Product (Invalidates Cache)</strong>
+    <div class="row" style="margin-top: 8px;">
+      <input id="pName" placeholder="Product Name" />
+      <input id="pPrice" type="number" placeholder="Price" style="width: 90px;" />
+      <input id="pStock" type="number" value="10" placeholder="Stock" style="width: 80px;" />
+      <button onclick="addProduct()">Add Product</button>
+    </div>
+    <div id="writeMsg" style="margin-top: 8px; font-size: 13px; color: #116329;"></div>
+  </div>
+
+  <script>
+    async function loadProducts() {
+      const res = await fetch('/api/products');
+      const json = await res.json();
+      const isHit = json.source === 'redis-cache';
+      document.getElementById('meta').innerHTML = `
+        <span class="badge ${isHit ? 'hit' : 'miss'}">${json.source.toUpperCase()}</span>
+        Latency: <strong>${json.latencyMs} ms</strong> | TTL: <strong>${json.ttlRemaining}s</strong> | DB Queries: <strong>${json.dbQueryCount}</strong> | Mode: ${json.redisMode}
+      `;
+      const rows = json.data.products.map(p => `
+        <tr>
+          <td>${p.id}</td>
+          <td>${p.name}</td>
+          <td>$${p.price}</td>
+          <td>${p.stock}</td>
+          <td>
+            <button onclick="bumpPrice(${p.id}, ${p.price + 10})">+$10 (Update Cache)</button>
+            <button class="secondary" onclick="delProduct(${p.id})">Delete</button>
+          </td>
+        </tr>`).join('');
+      document.getElementById('list').innerHTML = `
+        <p style="margin-top:10px;">Total Inventory Value: <strong>$${json.data.totalInventoryValue}</strong></p>
+        <table><tr><th>ID</th><th>Name</th><th>Price</th><th>Stock</th><th>Actions</th></tr>${rows}</table>`;
+    }
+
+    async function addProduct() {
+      const name = document.getElementById('pName').value;
+      const price = Number(document.getElementById('pPrice').value);
+      const stock = Number(document.getElementById('pStock').value);
+      const res = await fetch('/api/products', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, price, stock })
+      });
+      const json = await res.json();
+      document.getElementById('writeMsg').textContent = res.ok ? `Added! (${json.cacheAction})` : json.error;
+      await loadProducts();
+    }
+
+    async function bumpPrice(id, newPrice) {
+      const res = await fetch(`/api/products/${id}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ price: newPrice })
+      });
+      const json = await res.json();
+      document.getElementById('writeMsg').textContent = `Updated #${id}! (${json.cacheAction})`;
+      await loadProducts();
+    }
+
+    async function delProduct(id) {
+      const res = await fetch(`/api/products/${id}`, { method: 'DELETE' });
+      const json = await res.json();
+      document.getElementById('writeMsg').textContent = `Deleted #${id}! (${json.cacheAction})`;
+      await loadProducts();
+    }
+
+    async function clearCache() {
+      await fetch('/api/cache/clear', { method: 'POST' });
+      document.getElementById('writeMsg').textContent = 'Cache cleared (next GET will hit DB)';
+    }
+
+    loadProducts();
+  </script>
+</body>
+</html>

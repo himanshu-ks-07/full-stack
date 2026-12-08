@@ -1,0 +1,14 @@
+{
+  "name": "ques-33-redis-cache-aside",
+  "version": "1.0.0",
+  "description": "Question 33: Redis Cache-Aside Pattern with invalidation and stampede protection",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "ioredis": "^5.4.1"
+  }
+}
